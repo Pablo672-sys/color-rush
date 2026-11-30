@@ -2,7 +2,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
 // =============================================
-// COLOR RUSH - COMPLETE GAME + AUDIO
+// COLOR RUSH - ANDROID + IPHONE + DESKTOP
 // =============================================
 
 const root = document.querySelector('#game');
@@ -13,9 +13,26 @@ const bestEl = document.querySelector('#best');
 const finalScoreEl = document.querySelector('#finalScore');
 const recordMsg = document.querySelector('#recordMsg');
 
-if (!root || !menu || !over) {
-  throw new Error('COLOR RUSH: HTML incompleto.');
+const playButton = document.querySelector('#play');
+const againButton = document.querySelector('#again');
+const homeButton = document.querySelector('#home');
+
+if (!root || !menu || !over || !playButton || !againButton || !homeButton) {
+  throw new Error('COLOR RUSH: elementos HTML não encontrados.');
 }
+
+// =============================================
+// MOBILE DETECTION
+// =============================================
+
+const isIOS =
+  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+const isMobile =
+  isIOS ||
+  navigator.maxTouchPoints > 0 ||
+  /Android/i.test(navigator.userAgent);
 
 // =============================================
 // AUDIO SYSTEM
@@ -42,6 +59,20 @@ Object.values(sounds).forEach(audio => {
 let audioUnlocked = false;
 let soundEnabled = true;
 
+function unlockAudio() {
+  if (audioUnlocked) return;
+
+  audioUnlocked = true;
+
+  // Toca um áudio silencioso para ajudar a liberar
+  // a reprodução no Safari do iPhone.
+  const music = sounds.music;
+
+  if (music.paused && soundEnabled) {
+    music.play().catch(() => {});
+  }
+}
+
 function playSound(name) {
   if (!soundEnabled || !audioUnlocked) return;
 
@@ -49,10 +80,16 @@ function playSound(name) {
   if (!sound) return;
 
   try {
+    sound.pause();
     sound.currentTime = 0;
-    sound.play().catch(error => {
-      console.warn('Erro no efeito:', name, error);
-    });
+
+    const result = sound.play();
+
+    if (result && result.catch) {
+      result.catch(error => {
+        console.warn('Não foi possível tocar:', name, error);
+      });
+    }
   } catch (error) {
     console.warn(error);
   }
@@ -61,44 +98,46 @@ function playSound(name) {
 function startMusic() {
   if (!soundEnabled || !audioUnlocked) return;
 
+  if (!sounds.music.paused) return;
+
   sounds.music.play().catch(error => {
-    console.warn('Música bloqueada pelo navegador:', error);
+    console.warn('Reprodução de música bloqueada:', error);
   });
 }
 
 function stopMusic() {
   sounds.music.pause();
-  sounds.music.currentTime = 0;
+
+  try {
+    sounds.music.currentTime = 0;
+  } catch (_) {}
 }
 
-// Tenta iniciar automaticamente.
-// O navegador pode bloquear até a primeira interação.
-function unlockAudio() {
-  if (audioUnlocked) return;
-
-  audioUnlocked = true;
-
+function unlockAndPlayMusic() {
+  unlockAudio();
   startMusic();
 }
 
-// Tenta reprodução automática ao carregar.
-window.addEventListener('load', () => {
-  startMusic();
-});
-
-// Libera o áudio na primeira interação,
-// mesmo que a pessoa não aperte JOGAR.
-document.addEventListener('pointerdown', unlockAudio, {
-  once: true
-});
-
-document.addEventListener('touchstart', unlockAudio, {
+// O primeiro toque ou clique libera o áudio.
+document.addEventListener('pointerdown', unlockAndPlayMusic, {
   once: true,
   passive: true
 });
 
-document.addEventListener('keydown', unlockAudio, {
+document.addEventListener('touchstart', unlockAndPlayMusic, {
+  once: true,
+  passive: true
+});
+
+document.addEventListener('keydown', unlockAndPlayMusic, {
   once: true
+});
+
+// Quando o usuário retorna ao jogo.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && running) {
+    startMusic();
+  }
 });
 
 // =============================================
@@ -106,12 +145,13 @@ document.addEventListener('keydown', unlockAudio, {
 // =============================================
 
 const scene = new THREE.Scene();
+
 scene.background = new THREE.Color(0x080b18);
 scene.fog = new THREE.Fog(0x080b18, 18, 62);
 
 const camera = new THREE.PerspectiveCamera(
   62,
-  innerWidth / innerHeight,
+  1,
   0.1,
   120
 );
@@ -120,14 +160,65 @@ camera.position.set(0, 6.8, 10.5);
 camera.lookAt(0, 0, -5);
 
 const renderer = new THREE.WebGLRenderer({
-  antialias: true,
+  antialias: !isMobile,
+  alpha: false,
   powerPreference: 'high-performance'
 });
 
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.setPixelRatio(
+  Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 1.8)
+);
+
+renderer.shadowMap.enabled = !isMobile;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
 root.appendChild(renderer.domElement);
+
+// =============================================
+// RESPONSIVE RENDER SIZE
+// =============================================
+
+function getViewportSize() {
+  const rect = root.getBoundingClientRect();
+
+  const width = Math.max(
+    1,
+    Math.round(rect.width || window.innerWidth)
+  );
+
+  const height = Math.max(
+    1,
+    Math.round(rect.height || window.innerHeight)
+  );
+
+  return { width, height };
+}
+
+function resizeGame() {
+  const { width, height } = getViewportSize();
+
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(width, height, false);
+
+  renderer.domElement.style.width = '100%';
+  renderer.domElement.style.height = '100%';
+}
+
+resizeGame();
+
+window.addEventListener('resize', resizeGame);
+window.addEventListener('orientationchange', () => {
+  setTimeout(resizeGame, 150);
+  setTimeout(resizeGame, 500);
+});
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', resizeGame);
+}
 
 // =============================================
 // LIGHTS
@@ -138,8 +229,14 @@ scene.add(
 );
 
 const light = new THREE.DirectionalLight(0xffffff, 2.2);
+
 light.position.set(-4, 9, 5);
-light.castShadow = true;
+light.castShadow = !isMobile;
+
+if (!isMobile) {
+  light.shadow.mapSize.set(1024, 1024);
+}
+
 scene.add(light);
 
 const glow = new THREE.PointLight(0x00eaff, 22, 28);
@@ -245,7 +342,13 @@ let spawn = 0;
 let gemSpawn = 0;
 let last = 0;
 
-let best = Number(localStorage.getItem('crBest') || 0);
+let best = 0;
+
+try {
+  best = Number(localStorage.getItem('crBest') || 0);
+} catch (_) {
+  best = 0;
+}
 
 bestEl.textContent = 'RECORDE: ' + best;
 
@@ -264,7 +367,7 @@ function block(x, z) {
   );
 
   mesh.position.set(x, 0.55, z);
-  mesh.castShadow = true;
+  mesh.castShadow = !isMobile;
 
   scene.add(mesh);
   obstacles.push(mesh);
@@ -281,7 +384,7 @@ function gem(x, z) {
   );
 
   mesh.position.set(x, 0.65, z);
-  mesh.castShadow = true;
+  mesh.castShadow = !isMobile;
 
   scene.add(mesh);
   gems.push(mesh);
@@ -320,6 +423,8 @@ function reset() {
 // =============================================
 
 function start() {
+  unlockAudio();
+
   reset();
 
   running = true;
@@ -347,7 +452,10 @@ function end() {
 
   if (newRecord) {
     best = finalScore;
-    localStorage.setItem('crBest', best);
+
+    try {
+      localStorage.setItem('crBest', String(best));
+    } catch (_) {}
   }
 
   bestEl.textContent = 'RECORDE: ' + best;
@@ -364,11 +472,12 @@ function end() {
 // BUTTONS
 // =============================================
 
-document.querySelector('#play').addEventListener('click', start);
-document.querySelector('#again').addEventListener('click', start);
+playButton.addEventListener('click', start);
+againButton.addEventListener('click', start);
 
-document.querySelector('#home').addEventListener('click', () => {
+homeButton.addEventListener('click', () => {
   running = false;
+
   stopMusic();
 
   over.classList.add('hidden');
@@ -389,36 +498,76 @@ function move(direction) {
 }
 
 // =============================================
-// TOUCH
+// TOUCH CONTROLS
 // =============================================
 
-let sx = 0;
-let sy = 0;
+let startX = 0;
+let startY = 0;
+let pointerActive = false;
 
-renderer.domElement.addEventListener('touchstart', e => {
-  sx = e.changedTouches[0].clientX;
-  sy = e.changedTouches[0].clientY;
+const canvas = renderer.domElement;
+
+canvas.addEventListener('pointerdown', event => {
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+
+  pointerActive = true;
+
+  startX = event.clientX;
+  startY = event.clientY;
 }, { passive: true });
 
-renderer.domElement.addEventListener('touchend', e => {
-  const dx = e.changedTouches[0].clientX - sx;
-  const dy = e.changedTouches[0].clientY - sy;
+canvas.addEventListener('pointerup', event => {
+  if (!pointerActive) return;
 
-  if (Math.abs(dx) > 22 && Math.abs(dx) > Math.abs(dy)) {
+  pointerActive = false;
+
+  const dx = event.clientX - startX;
+  const dy = event.clientY - startY;
+
+  if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy)) {
     move(dx > 0 ? 1 : -1);
   }
 }, { passive: true });
+
+canvas.addEventListener('pointercancel', () => {
+  pointerActive = false;
+}, { passive: true });
+
+// Fallback para dispositivos sem Pointer Events.
+if (!window.PointerEvent) {
+  canvas.addEventListener('touchstart', event => {
+    const touch = event.changedTouches[0];
+
+    startX = touch.clientX;
+    startY = touch.clientY;
+  }, { passive: true });
+
+  canvas.addEventListener('touchend', event => {
+    const touch = event.changedTouches[0];
+
+    const dx = touch.clientX - startX;
+    const dy = touch.clientY - startY;
+
+    if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy)) {
+      move(dx > 0 ? 1 : -1);
+    }
+  }, { passive: true });
+}
 
 // =============================================
 // KEYBOARD
 // =============================================
 
-addEventListener('keydown', e => {
-  if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') {
+window.addEventListener('keydown', event => {
+  const key = event.key.toLowerCase();
+
+  if (key === 'arrowleft' || key === 'a') {
+    event.preventDefault();
     move(-1);
   }
 
-  if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') {
+  if (key === 'arrowright' || key === 'd') {
+    event.preventDefault();
     move(1);
   }
 });
@@ -427,11 +576,14 @@ addEventListener('keydown', e => {
 // GAME LOOP
 // =============================================
 
-function animate(t) {
+function animate(time) {
   requestAnimationFrame(animate);
 
-  const dt = Math.min((t - last) / 1000, 0.04) || 0;
-  last = t;
+  const dt = last
+    ? Math.min((time - last) / 1000, 0.04)
+    : 0;
+
+  last = time;
 
   if (running) {
     score += dt * 10;
@@ -451,6 +603,7 @@ function animate(t) {
     halo.rotation.z += dt * 1.4;
 
     // OBSTACLES
+
     spawn -= dt;
 
     if (spawn <= 0) {
@@ -458,7 +611,14 @@ function animate(t) {
       const amount = Math.random() < 0.22 ? 2 : 1;
 
       for (let i = 0; i < amount; i++) {
-        const selectedLane = Math.floor(Math.random() * 3);
+        let selectedLane = Math.floor(Math.random() * 3);
+
+        let attempts = 0;
+
+        while (used.includes(selectedLane) && attempts < 5) {
+          selectedLane = Math.floor(Math.random() * 3);
+          attempts++;
+        }
 
         if (!used.includes(selectedLane)) {
           block(lanes[selectedLane], -42);
@@ -470,6 +630,7 @@ function animate(t) {
     }
 
     // GEMS
+
     gemSpawn -= dt;
 
     if (gemSpawn <= 0) {
@@ -478,6 +639,7 @@ function animate(t) {
     }
 
     // UPDATE OBSTACLES
+
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const o = obstacles[i];
 
@@ -499,6 +661,7 @@ function animate(t) {
     }
 
     // UPDATE GEMS
+
     for (let i = gems.length - 1; i >= 0; i--) {
       const g = gems[i];
 
@@ -538,21 +701,13 @@ function animate(t) {
 requestAnimationFrame(animate);
 
 // =============================================
-// RESIZE
-// =============================================
-
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
-
-// =============================================
 // SERVICE WORKER
 // =============================================
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker
     .register('./service-worker.js')
-    .catch(() => {});
+    .catch(error => {
+      console.warn('Service Worker:', error);
+    });
 }

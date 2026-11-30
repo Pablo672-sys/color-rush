@@ -1,11 +1,86 @@
 
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-// ==========================================
-// COLOR RUSH - GAME ENGINE
-// ==========================================
+// =============================================
+// COLOR RUSH - COMPLETE GAME
+// =============================================
 
 const root = document.querySelector('#game');
+const menu = document.querySelector('#menu');
+const over = document.querySelector('#over');
+const playButton = document.querySelector('#play');
+const againButton = document.querySelector('#again');
+const homeButton = document.querySelector('#home');
+const scoreEl = document.querySelector('#score');
+const bestEl = document.querySelector('#best');
+const finalScoreEl = document.querySelector('#finalScore');
+const recordMsg = document.querySelector('#recordMsg');
+
+if (!root || !menu || !over || !playButton || !againButton || !homeButton) {
+  throw new Error('COLOR RUSH: elementos HTML obrigatórios não encontrados.');
+}
+
+// =============================================
+// AUDIO MP3 - OPTIONAL UNTIL FILES ARE UPLOADED
+// =============================================
+
+function createAudio(src, volume, loop = false) {
+  const sound = new Audio(src);
+  sound.volume = volume;
+  sound.loop = loop;
+  sound.preload = 'auto';
+
+  sound.addEventListener('error', () => {
+    console.warn('COLOR RUSH: áudio não encontrado:', src);
+  });
+
+  return sound;
+}
+
+const sounds = {
+  music: createAudio('./audio/background.mp3', 0.35, true),
+  gem: createAudio('./audio/gem.mp3', 0.8),
+  crash: createAudio('./audio/crash.mp3', 0.9),
+  powerup: createAudio('./audio/powerup.mp3', 0.8)
+};
+
+let soundEnabled = true;
+
+function playSound(name) {
+  if (!soundEnabled) return;
+
+  const sound = sounds[name];
+  if (!sound) return;
+
+  try {
+    sound.pause();
+    sound.currentTime = 0;
+
+    const promise = sound.play();
+
+    if (promise) {
+      promise.catch(() => {});
+    }
+  } catch (error) {
+    console.warn('Falha ao tocar áudio:', error);
+  }
+}
+
+function startMusic() {
+  if (!soundEnabled) return;
+
+  sounds.music.currentTime = 0;
+  sounds.music.play().catch(() => {});
+}
+
+function stopMusic() {
+  sounds.music.pause();
+  sounds.music.currentTime = 0;
+}
+
+// =============================================
+// THREE.JS SCENE
+// =============================================
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x080b18);
@@ -29,51 +104,13 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 root.appendChild(renderer.domElement);
 
-// ==========================================
-// AUDIO MP3
-// ==========================================
-
-const audio = {
-  music: new Audio('./audio/background.mp3'),
-  gem: new Audio('./audio/gem.mp3'),
-  crash: new Audio('./audio/crash.mp3'),
-  powerup: new Audio('./audio/powerup.mp3')
-};
-
-audio.music.loop = true;
-audio.music.volume = 0.35;
-
-audio.gem.volume = 0.8;
-audio.crash.volume = 0.9;
-audio.powerup.volume = 0.8;
-
-Object.values(audio).forEach(sound => {
-  sound.preload = 'auto';
-});
-
-function playSound(name) {
-  const sound = audio[name];
-
-  if (!sound) return;
-
-  sound.currentTime = 0;
-
-  sound.play().catch(error => {
-    console.warn('Não foi possível reproduzir:', name, error);
-  });
-}
-
-function stopMusic() {
-  audio.music.pause();
-  audio.music.currentTime = 0;
-}
-
-// ==========================================
+// =============================================
 // LIGHTING
-// ==========================================
+// =============================================
 
 scene.add(
   new THREE.HemisphereLight(0x9ddfff, 0x17102f, 2)
@@ -92,9 +129,9 @@ const pinkGlow = new THREE.PointLight(0xff2bd6, 18, 25);
 pinkGlow.position.set(5, 0, -15);
 scene.add(pinkGlow);
 
-// ==========================================
+// =============================================
 // MATERIALS
-// ==========================================
+// =============================================
 
 const mat = color => new THREE.MeshStandardMaterial({
   color,
@@ -104,9 +141,9 @@ const mat = color => new THREE.MeshStandardMaterial({
   roughness: 0.28
 });
 
-// ==========================================
+// =============================================
 // TRACK
-// ==========================================
+// =============================================
 
 const floor = new THREE.Mesh(
   new THREE.BoxGeometry(9, 0.5, 100),
@@ -120,13 +157,7 @@ const floor = new THREE.Mesh(
 floor.position.set(0, -0.48, -35);
 scene.add(floor);
 
-const grid = new THREE.GridHelper(
-  9,
-  18,
-  0x00dffb,
-  0x24345b
-);
-
+const grid = new THREE.GridHelper(9, 18, 0x00dffb, 0x24345b);
 grid.position.set(0, -0.21, -35);
 grid.scale.set(1, 1, 11);
 scene.add(grid);
@@ -141,9 +172,9 @@ for (const x of [-4.35, 4.35]) {
   scene.add(rail);
 }
 
-// ==========================================
+// =============================================
 // PLAYER
-// ==========================================
+// =============================================
 
 const ball = new THREE.Mesh(
   new THREE.SphereGeometry(0.48, 32, 24),
@@ -168,9 +199,9 @@ halo.rotation.x = Math.PI / 2;
 halo.position.y = 0.08;
 scene.add(halo);
 
-// ==========================================
-// GAME VARIABLES
-// ==========================================
+// =============================================
+// GAME STATE
+// =============================================
 
 const lanes = [-2.65, 0, 2.65];
 
@@ -182,22 +213,23 @@ let gems = [];
 
 let running = false;
 let score = 0;
-
-let best = Number(localStorage.getItem('crBest') || 0);
-
 let speed = 15;
+
 let spawn = 0;
 let gemSpawn = 0;
 let last = 0;
 
-const scoreEl = document.querySelector('#score');
-const bestEl = document.querySelector('#best');
+let best = 0;
+
+try {
+  best = Number(localStorage.getItem('crBest') || 0);
+} catch {}
 
 bestEl.textContent = 'RECORDE: ' + best;
 
-// ==========================================
+// =============================================
 // OBSTACLES
-// ==========================================
+// =============================================
 
 function block(x, z) {
   const geo = Math.random() < 0.35
@@ -208,37 +240,50 @@ function block(x, z) {
     Math.random() < 0.5 ? 0xff287f : 0x8b4dff
   );
 
-  const mesh = new THREE.Mesh(geo, material);
+  const obstacle = new THREE.Mesh(geo, material);
 
-  mesh.position.set(x, 0.55, z);
+  obstacle.position.set(x, 0.55, z);
+  obstacle.castShadow = true;
 
-  scene.add(mesh);
-  obstacles.push(mesh);
+  scene.add(obstacle);
+  obstacles.push(obstacle);
 }
 
-// ==========================================
+// =============================================
 // GEMS
-// ==========================================
+// =============================================
 
 function gem(x, z) {
+  const material = mat(0xffd52a);
+
   const mesh = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.38),
-    mat(0xffd52a)
+    material
   );
 
   mesh.position.set(x, 0.65, z);
+  mesh.castShadow = true;
 
   scene.add(mesh);
   gems.push(mesh);
 }
 
-// ==========================================
+// =============================================
 // RESET
-// ==========================================
+// =============================================
 
 function reset() {
-  obstacles.forEach(o => scene.remove(o));
-  gems.forEach(g => scene.remove(g));
+  for (const obstacle of obstacles) {
+    scene.remove(obstacle);
+    obstacle.geometry.dispose();
+    obstacle.material.dispose();
+  }
+
+  for (const currentGem of gems) {
+    scene.remove(currentGem);
+    currentGem.geometry.dispose();
+    currentGem.material.dispose();
+  }
 
   obstacles = [];
   gems = [];
@@ -246,7 +291,11 @@ function reset() {
   lane = 1;
   targetX = 0;
 
-  ball.position.x = 0;
+  ball.position.set(0, 0.45, 2);
+  ball.rotation.set(0, 0, 0);
+
+  halo.position.set(0, 0.08, 0);
+  halo.rotation.z = 0;
 
   score = 0;
   speed = 15;
@@ -257,144 +306,135 @@ function reset() {
   scoreEl.textContent = '0';
 }
 
-// ==========================================
-// START GAME
-// ==========================================
+// =============================================
+// START
+// =============================================
 
 function start() {
   stopMusic();
-
   reset();
 
   running = true;
 
-  document.querySelector('#menu').classList.add('hidden');
-  document.querySelector('#over').classList.add('hidden');
+  menu.classList.add('hidden');
+  over.classList.add('hidden');
 
-  audio.music.play().catch(error => {
-    console.warn('Música não conseguiu iniciar:', error);
-  });
+  startMusic();
 }
 
-// ==========================================
-// END GAME
-// ==========================================
+// =============================================
+// GAME OVER
+// =============================================
 
 function end() {
   if (!running) return;
 
   running = false;
-
   stopMusic();
   playSound('crash');
 
-  const newRecord = score > best;
+  const finalScore = Math.floor(score);
+  const newRecord = finalScore > best;
 
   if (newRecord) {
-    best = Math.floor(score);
-    localStorage.setItem('crBest', best);
+    best = finalScore;
+
+    try {
+      localStorage.setItem('crBest', String(best));
+    } catch {}
   }
 
   bestEl.textContent = 'RECORDE: ' + best;
+  finalScoreEl.textContent = finalScore;
 
-  document.querySelector('#finalScore').textContent =
-    Math.floor(score);
+  recordMsg.textContent = newRecord
+    ? 'NOVO RECORDE!'
+    : 'SEU RECORDE: ' + best;
 
-  document.querySelector('#recordMsg').textContent =
-    newRecord ? 'NOVO RECORDE!' : 'SEU RECORDE: ' + best;
-
-  document.querySelector('#over').classList.remove('hidden');
+  over.classList.remove('hidden');
 }
 
-// ==========================================
+// =============================================
 // BUTTONS
-// ==========================================
+// =============================================
 
-document.querySelector('#play').onclick = start;
-document.querySelector('#again').onclick = start;
+playButton.addEventListener('click', start);
+againButton.addEventListener('click', start);
 
-document.querySelector('#home').onclick = () => {
+homeButton.addEventListener('click', () => {
+  running = false;
   stopMusic();
 
-  document.querySelector('#over').classList.add('hidden');
-  document.querySelector('#menu').classList.remove('hidden');
-};
+  over.classList.add('hidden');
+  menu.classList.remove('hidden');
+});
 
-// ==========================================
-// PLAYER MOVEMENT
-// ==========================================
+// =============================================
+// MOVEMENT
+// =============================================
 
 function move(direction) {
   if (!running) return;
 
-  lane = Math.max(0, Math.min(2, lane + direction));
+  const nextLane = Math.max(0, Math.min(2, lane + direction));
+
+  if (nextLane === lane) return;
+
+  lane = nextLane;
   targetX = lanes[lane];
 }
 
-// ==========================================
-// TOUCH CONTROLS
-// ==========================================
+// =============================================
+// TOUCH SWIPE
+// =============================================
 
-let sx = 0;
+let startX = 0;
+let startY = 0;
 
-renderer.domElement.addEventListener('touchstart', e => {
-  sx = e.touches[0].clientX;
+renderer.domElement.addEventListener('touchstart', event => {
+  const touch = event.changedTouches[0];
+
+  startX = touch.clientX;
+  startY = touch.clientY;
 }, { passive: true });
 
-renderer.domElement.addEventListener('touchend', e => {
-  const dx = e.changedTouches[0].clientX - sx;
+renderer.domElement.addEventListener('touchend', event => {
+  const touch = event.changedTouches[0];
 
-  if (Math.abs(dx) > 22) {
+  const dx = touch.clientX - startX;
+  const dy = touch.clientY - startY;
+
+  if (Math.abs(dx) > 22 && Math.abs(dx) > Math.abs(dy)) {
     move(dx > 0 ? 1 : -1);
   }
 }, { passive: true });
 
-// ==========================================
-// KEYBOARD CONTROLS
-// ==========================================
+// =============================================
+// KEYBOARD
+// =============================================
 
-addEventListener('keydown', e => {
-  if (e.key === 'ArrowLeft' || e.key === 'a') {
+addEventListener('keydown', event => {
+  if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') {
     move(-1);
   }
 
-  if (e.key === 'ArrowRight' || e.key === 'd') {
+  if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') {
     move(1);
   }
 });
 
-// ==========================================
-// POINTER CONTROLS
-// ==========================================
+// =============================================
+// GAME LOOP
+// =============================================
 
-let down = false;
-
-renderer.domElement.addEventListener('pointerdown', e => {
-  down = true;
-  sx = e.clientX;
-});
-
-renderer.domElement.addEventListener('pointerup', e => {
-  if (down && Math.abs(e.clientX - sx) > 25) {
-    move(e.clientX > sx ? 1 : -1);
-  }
-
-  down = false;
-});
-
-// ==========================================
-// MAIN GAME LOOP
-// ==========================================
-
-function animate(t) {
+function animate(time) {
   requestAnimationFrame(animate);
 
-  const dt = Math.min((t - last) / 1000, 0.04) || 0;
-  last = t;
+  const dt = Math.min((time - last) / 1000, 0.04) || 0;
+  last = time;
 
   if (running) {
     score += dt * 10;
-
     speed = Math.min(27, 15 + score / 180);
 
     scoreEl.textContent = Math.floor(score);
@@ -410,12 +450,11 @@ function animate(t) {
     halo.position.x = ball.position.x;
     halo.rotation.z += dt * 1.4;
 
-    // Spawn obstacles
+    // OBSTACLE SPAWNING
     spawn -= dt;
 
     if (spawn <= 0) {
       const used = [];
-
       const amount = Math.random() < 0.22 ? 2 : 1;
 
       for (let i = 0; i < amount; i++) {
@@ -427,79 +466,79 @@ function animate(t) {
         }
       }
 
-      spawn = Math.max(
-        0.48,
-        1.05 - (speed - 15) * 0.025
-      );
+      spawn = Math.max(0.48, 1.05 - (speed - 15) * 0.025);
     }
 
-    // Spawn gems
+    // GEM SPAWNING
     gemSpawn -= dt;
 
     if (gemSpawn <= 0) {
       const selectedLane = Math.floor(Math.random() * 3);
 
       gem(lanes[selectedLane], -40);
-
       gemSpawn = 2.4 + Math.random() * 1.5;
     }
 
-    // Update obstacles
+    // OBSTACLE UPDATE
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const obstacle = obstacles[i];
 
       obstacle.position.z += speed * dt;
       obstacle.rotation.y += dt * 0.8;
 
-      // Collision
-      if (
+      const collision =
         Math.abs(obstacle.position.z - ball.position.z) < 0.8 &&
-        Math.abs(obstacle.position.x - ball.position.x) < 0.9
-      ) {
+        Math.abs(obstacle.position.x - ball.position.x) < 0.9;
+
+      if (collision) {
         end();
         break;
       }
 
       if (obstacle.position.z > 8) {
         scene.remove(obstacle);
+        obstacle.geometry.dispose();
+        obstacle.material.dispose();
         obstacles.splice(i, 1);
       }
     }
 
-    // Update gems
+    // GEM UPDATE
     for (let i = gems.length - 1; i >= 0; i--) {
       const currentGem = gems[i];
 
       currentGem.position.z += speed * dt;
       currentGem.rotation.y += dt * 2;
 
-      // Collect gem
-      if (
+      const collected =
         Math.abs(currentGem.position.z - ball.position.z) < 0.8 &&
-        Math.abs(currentGem.position.x - ball.position.x) < 0.8
-      ) {
-        score += 25;
+        Math.abs(currentGem.position.x - ball.position.x) < 0.8;
 
+      if (collected) {
+        score += 25;
         playSound('gem');
 
         scene.remove(currentGem);
-        gems.splice(i, 1);
+        currentGem.geometry.dispose();
+        currentGem.material.dispose();
 
+        gems.splice(i, 1);
         continue;
       }
 
       if (currentGem.position.z > 8) {
         scene.remove(currentGem);
+        currentGem.geometry.dispose();
+        currentGem.material.dispose();
         gems.splice(i, 1);
       }
     }
 
-    // Move track grid
-    grid.position.z =
-      ((grid.position.z + speed * dt) % 5) - 35;
+    // TRACK MOVEMENT
+    grid.position.z = ((grid.position.z + speed * dt) % 5) - 35;
   }
 
-  // Camera follows player
+  // CAMERA
   camera.position.x +=
     (ball.position.x * 0.12 - camera.position.x) * dt * 2;
 
@@ -510,27 +549,24 @@ function animate(t) {
 
 requestAnimationFrame(animate);
 
-// ==========================================
+// =============================================
 // RESIZE
-// ==========================================
+// =============================================
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
-
   camera.updateProjectionMatrix();
 
   renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
 });
 
-// ==========================================
+// =============================================
 // SERVICE WORKER
-// ==========================================
+// =============================================
 
-if (
-  'serviceWorker' in navigator &&
-  location.protocol.startsWith('http')
-) {
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker
     .register('./service-worker.js')
-    .catch(() => {});
+    .catch(error => console.warn('Service Worker:', error));
 }

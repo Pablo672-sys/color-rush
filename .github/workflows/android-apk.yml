@@ -31,12 +31,20 @@ jobs:
           mkdir -p www
           cp index.html style.css game.js manifest.json service-worker.js icon-192.png icon-512.png www/
 
-            - name: Instalar componentes Android
+      - name: Localizar Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          find "$ANDROID_HOME" -name sdkmanager -type f
+
+      - name: Instalar componentes Android
         run: |
           SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1)
-          echo "SDKMANAGER encontrado em: $SDKMANAGER"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager não encontrado!"
+            exit 1
+          fi
           chmod +x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses
+          yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Criar projeto Android

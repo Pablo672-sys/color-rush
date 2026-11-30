@@ -1,0 +1,6 @@
+{
+  "appId": "com.pablogames.colorrush",
+  "appName": "Color Rush",
+  "webDir": ".",
+  "bundledWebRuntime": false
+}

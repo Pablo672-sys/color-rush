@@ -1,21 +1,21 @@
 
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-// ======================================================
-// COLOR RUSH 2.0
-// JOGO 3D + SISTEMA DE ÁUDIO
-// ======================================================
-
-// ==================== CENA ====================
+// ==========================================
+// COLOR RUSH - GAME ENGINE
+// ==========================================
 
 const root = document.querySelector('#game');
-const scene = new THREE.Scene();
 
+const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x080b18);
 scene.fog = new THREE.Fog(0x080b18, 18, 62);
 
 const camera = new THREE.PerspectiveCamera(
-  62, innerWidth / innerHeight, .1, 120
+  62,
+  innerWidth / innerHeight,
+  0.1,
+  120
 );
 
 camera.position.set(0, 6.8, 10.5);
@@ -29,11 +29,55 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
+
 root.appendChild(renderer.domElement);
 
-// ==================== LUZES ====================
+// ==========================================
+// AUDIO MP3
+// ==========================================
 
-scene.add(new THREE.HemisphereLight(0x9ddfff, 0x17102f, 2));
+const audio = {
+  music: new Audio('./audio/background.mp3'),
+  gem: new Audio('./audio/gem.mp3'),
+  crash: new Audio('./audio/crash.mp3'),
+  powerup: new Audio('./audio/powerup.mp3')
+};
+
+audio.music.loop = true;
+audio.music.volume = 0.35;
+
+audio.gem.volume = 0.8;
+audio.crash.volume = 0.9;
+audio.powerup.volume = 0.8;
+
+Object.values(audio).forEach(sound => {
+  sound.preload = 'auto';
+});
+
+function playSound(name) {
+  const sound = audio[name];
+
+  if (!sound) return;
+
+  sound.currentTime = 0;
+
+  sound.play().catch(error => {
+    console.warn('Não foi possível reproduzir:', name, error);
+  });
+}
+
+function stopMusic() {
+  audio.music.pause();
+  audio.music.currentTime = 0;
+}
+
+// ==========================================
+// LIGHTING
+// ==========================================
+
+scene.add(
+  new THREE.HemisphereLight(0x9ddfff, 0x17102f, 2)
+);
 
 const light = new THREE.DirectionalLight(0xffffff, 2.2);
 light.position.set(-4, 9, 5);
@@ -44,330 +88,89 @@ const glow = new THREE.PointLight(0x00eaff, 22, 28);
 glow.position.set(-5, 3, -8);
 scene.add(glow);
 
-const pinkLight = new THREE.PointLight(0xff2bd6, 18, 25);
-pinkLight.position.set(5, 3, -15);
-scene.add(pinkLight);
+const pinkGlow = new THREE.PointLight(0xff2bd6, 18, 25);
+pinkGlow.position.set(5, 0, -15);
+scene.add(pinkGlow);
 
-// ==================== MATERIAIS ====================
+// ==========================================
+// MATERIALS
+// ==========================================
 
 const mat = color => new THREE.MeshStandardMaterial({
   color,
   emissive: color,
-  emissiveIntensity: .65,
-  metalness: .35,
-  roughness: .28
+  emissiveIntensity: 0.65,
+  metalness: 0.35,
+  roughness: 0.28
 });
 
-// ==================== PISTA ====================
+// ==========================================
+// TRACK
+// ==========================================
 
 const floor = new THREE.Mesh(
-  new THREE.BoxGeometry(9, .5, 100),
+  new THREE.BoxGeometry(9, 0.5, 100),
   new THREE.MeshStandardMaterial({
     color: 0x111a31,
-    metalness: .55,
-    roughness: .4
+    metalness: 0.55,
+    roughness: 0.4
   })
 );
 
-floor.position.set(0, -.48, -35);
+floor.position.set(0, -0.48, -35);
 scene.add(floor);
 
 const grid = new THREE.GridHelper(
-  9, 18, 0x00dffb, 0x24345b
+  9,
+  18,
+  0x00dffb,
+  0x24345b
 );
 
-grid.position.set(0, -.21, -35);
+grid.position.set(0, -0.21, -35);
 grid.scale.set(1, 1, 11);
 scene.add(grid);
 
 for (const x of [-4.35, 4.35]) {
   const rail = new THREE.Mesh(
-    new THREE.BoxGeometry(.12, .22, 100),
+    new THREE.BoxGeometry(0.12, 0.22, 100),
     mat(0x00dffb)
   );
 
-  rail.position.set(x, -.1, -35);
+  rail.position.set(x, -0.1, -35);
   scene.add(rail);
 }
 
-// ==================== JOGADOR ====================
+// ==========================================
+// PLAYER
+// ==========================================
 
 const ball = new THREE.Mesh(
-  new THREE.SphereGeometry(.48, 32, 24),
+  new THREE.SphereGeometry(0.48, 32, 24),
   new THREE.MeshStandardMaterial({
     color: 0x00eaff,
     emissive: 0x00bfff,
     emissiveIntensity: 1.3,
-    metalness: .4,
-    roughness: .18
+    metalness: 0.4,
+    roughness: 0.18
   })
 );
 
-ball.position.set(0, .45, 2);
+ball.position.set(0, 0.45, 2);
 scene.add(ball);
 
 const halo = new THREE.Mesh(
-  new THREE.TorusGeometry(.65, .035, 8, 48),
+  new THREE.TorusGeometry(0.65, 0.035, 8, 48),
   mat(0x00f5ff)
 );
 
 halo.rotation.x = Math.PI / 2;
-halo.position.y = .08;
+halo.position.y = 0.08;
 scene.add(halo);
 
-// ==================== SISTEMA DE ÁUDIO ====================
-
-let audioContext = null;
-let masterGain = null;
-let musicGain = null;
-
-let musicTimer = null;
-let musicStep = 0;
-
-let soundEnabled = true;
-let musicEnabled = true;
-
-const soundVolume = .7;
-const musicVolume = .24;
-
-function initAudio() {
-  try {
-    if (!audioContext) {
-      const AudioClass =
-        window.AudioContext || window.webkitAudioContext;
-
-      if (!AudioClass) {
-        console.error('Web Audio não suportado.');
-        return false;
-      }
-
-      audioContext = new AudioClass();
-
-      masterGain = audioContext.createGain();
-      masterGain.gain.value = soundEnabled ? soundVolume : 0;
-      masterGain.connect(audioContext.destination);
-
-      musicGain = audioContext.createGain();
-      musicGain.gain.value = musicEnabled ? musicVolume : 0;
-      musicGain.connect(masterGain);
-    }
-
-    if (audioContext.state !== 'running') {
-      audioContext.resume();
-    }
-
-    return true;
-
-  } catch (error) {
-    console.error('Erro ao iniciar áudio:', error);
-    return false;
-  }
-}
-
-function playTone(
-  frequency,
-  duration,
-  type = 'sine',
-  volume = .2,
-  destination = masterGain,
-  slide = 0
-) {
-  if (!audioContext || !destination) return;
-
-  const oscillator = audioContext.createOscillator();
-  const gain = audioContext.createGain();
-
-  const now = audioContext.currentTime;
-
-  oscillator.type = type;
-  oscillator.frequency.setValueAtTime(frequency, now);
-
-  if (slide !== 0) {
-    oscillator.frequency.exponentialRampToValueAtTime(
-      Math.max(20, frequency + slide),
-      now + duration
-    );
-  }
-
-  gain.gain.setValueAtTime(.001, now);
-
-  gain.gain.exponentialRampToValueAtTime(
-    Math.max(.001, volume),
-    now + .015
-  );
-
-  gain.gain.exponentialRampToValueAtTime(
-    .001,
-    now + duration
-  );
-
-  oscillator.connect(gain);
-  gain.connect(destination);
-
-  oscillator.start(now);
-  oscillator.stop(now + duration + .04);
-}
-
-// Som de coleta
-function collectSound() {
-  if (!soundEnabled || !initAudio()) return;
-
-  playTone(660, .12, 'sine', .25);
-
-  setTimeout(() => {
-    playTone(990, .15, 'sine', .20);
-  }, 65);
-
-  setTimeout(() => {
-    playTone(1320, .20, 'sine', .15);
-  }, 120);
-}
-
-// Som de colisão
-function crashSound() {
-  if (!soundEnabled || !initAudio()) return;
-
-  playTone(180, .35, 'sawtooth', .35, masterGain, -130);
-  playTone(75, .4, 'triangle', .25);
-}
-
-// Som de início
-function startSound() {
-  if (!soundEnabled || !initAudio()) return;
-
-  playTone(440, .13, 'sine', .22);
-
-  setTimeout(() => {
-    playTone(660, .15, 'sine', .22);
-  }, 120);
-
-  setTimeout(() => {
-    playTone(880, .22, 'sine', .22);
-  }, 240);
-}
-
-// Música eletrônica original sintetizada
-function startMusic() {
-  if (!audioContext || !musicEnabled || musicTimer) return;
-
-  const notes = [
-    130.81, 164.81, 196, 164.81,
-    146.83, 174.61, 220, 174.61,
-    130.81, 164.81, 196, 261.63,
-    146.83, 174.61, 220, 196
-  ];
-
-  musicStep = 0;
-
-  musicTimer = setInterval(() => {
-    if (!running || !musicEnabled) return;
-
-    const note = notes[musicStep % notes.length];
-
-    playTone(note, .19, 'triangle', .15, musicGain);
-    playTone(note * 2, .08, 'sine', .055, musicGain);
-
-    if (musicStep % 4 === 0) {
-      playTone(65.41, .14, 'sine', .16, musicGain);
-    }
-
-    musicStep++;
-  }, 210);
-}
-
-function stopMusic() {
-  if (musicTimer !== null) {
-    clearInterval(musicTimer);
-    musicTimer = null;
-  }
-}
-
-function updateAudio() {
-  if (masterGain) {
-    masterGain.gain.setTargetAtTime(
-      soundEnabled ? soundVolume : 0,
-      audioContext.currentTime,
-      .03
-    );
-  }
-
-  if (musicGain) {
-    musicGain.gain.setTargetAtTime(
-      musicEnabled ? musicVolume : 0,
-      audioContext.currentTime,
-      .03
-    );
-  }
-
-  if (musicEnabled && running) {
-    startMusic();
-  } else {
-    stopMusic();
-  }
-}
-
-// ==================== CONTROLES DE ÁUDIO ====================
-
-function createAudioControls() {
-  const panel = document.createElement('div');
-
-  panel.id = 'audioPanel';
-
-  panel.innerHTML = `
-    <button id="soundButton">🔊 SOM</button>
-    <button id="musicButton">🎵 MÚSICA</button>
-  `;
-
-  Object.assign(panel.style, {
-    position: 'fixed',
-    top: '12px',
-    right: '12px',
-    zIndex: '9999',
-    display: 'flex',
-    gap: '7px'
-  });
-
-  panel.querySelectorAll('button').forEach(button => {
-    Object.assign(button.style, {
-      border: '1px solid #00eaff',
-      background: 'rgba(8,11,24,.92)',
-      color: 'white',
-      borderRadius: '12px',
-      padding: '10px 12px',
-      fontWeight: 'bold',
-      fontSize: '11px',
-      cursor: 'pointer'
-    });
-  });
-
-  root.appendChild(panel);
-
-  document.querySelector('#soundButton').onclick = () => {
-    initAudio();
-
-    soundEnabled = !soundEnabled;
-
-    updateAudio();
-
-    document.querySelector('#soundButton').textContent =
-      soundEnabled ? '🔊 SOM' : '🔇 SOM';
-  };
-
-  document.querySelector('#musicButton').onclick = () => {
-    initAudio();
-
-    musicEnabled = !musicEnabled;
-
-    updateAudio();
-
-    document.querySelector('#musicButton').textContent =
-      musicEnabled ? '🎵 MÚSICA' : '🎵 MUDO';
-  };
-}
-
-createAudioControls();
-
-// ==================== ELEMENTOS DO JOGO ====================
+// ==========================================
+// GAME VARIABLES
+// ==========================================
 
 const lanes = [-2.65, 0, 2.65];
 
@@ -378,8 +181,8 @@ let obstacles = [];
 let gems = [];
 
 let running = false;
-
 let score = 0;
+
 let best = Number(localStorage.getItem('crBest') || 0);
 
 let speed = 15;
@@ -392,43 +195,50 @@ const bestEl = document.querySelector('#best');
 
 bestEl.textContent = 'RECORDE: ' + best;
 
-// ==================== OBSTÁCULOS ====================
+// ==========================================
+// OBSTACLES
+// ==========================================
 
 function block(x, z) {
-  const geometry = Math.random() < .35
-    ? new THREE.ConeGeometry(.72, 1.5, 4)
+  const geo = Math.random() < 0.35
+    ? new THREE.ConeGeometry(0.72, 1.5, 4)
     : new THREE.BoxGeometry(1.25, 1.35, 1.1);
 
-  const obstacle = new THREE.Mesh(
-    geometry,
-    mat(Math.random() < .5 ? 0xff287f : 0x8b4dff)
+  const material = mat(
+    Math.random() < 0.5 ? 0xff287f : 0x8b4dff
   );
 
-  obstacle.position.set(x, .55, z);
+  const mesh = new THREE.Mesh(geo, material);
 
-  scene.add(obstacle);
-  obstacles.push(obstacle);
+  mesh.position.set(x, 0.55, z);
+
+  scene.add(mesh);
+  obstacles.push(mesh);
 }
 
-// ==================== GEMAS ====================
+// ==========================================
+// GEMS
+// ==========================================
 
 function gem(x, z) {
-  const object = new THREE.Mesh(
-    new THREE.OctahedronGeometry(.38),
+  const mesh = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.38),
     mat(0xffd52a)
   );
 
-  object.position.set(x, .65, z);
+  mesh.position.set(x, 0.65, z);
 
-  scene.add(object);
-  gems.push(object);
+  scene.add(mesh);
+  gems.push(mesh);
 }
 
-// ==================== REINICIAR ====================
+// ==========================================
+// RESET
+// ==========================================
 
 function reset() {
-  obstacles.forEach(object => scene.remove(object));
-  gems.forEach(object => scene.remove(object));
+  obstacles.forEach(o => scene.remove(o));
+  gems.forEach(g => scene.remove(g));
 
   obstacles = [];
   gems = [];
@@ -441,16 +251,18 @@ function reset() {
   score = 0;
   speed = 15;
 
-  spawn = .7;
+  spawn = 0.7;
   gemSpawn = 1.4;
 
   scoreEl.textContent = '0';
 }
 
-// ==================== INICIAR ====================
+// ==========================================
+// START GAME
+// ==========================================
 
 function start() {
-  initAudio();
+  stopMusic();
 
   reset();
 
@@ -459,17 +271,14 @@ function start() {
   document.querySelector('#menu').classList.add('hidden');
   document.querySelector('#over').classList.add('hidden');
 
-  if (audioContext) {
-    audioContext.resume().then(() => {
-      startSound();
-      if (musicEnabled) startMusic();
-    }).catch(error => {
-      console.error('Não foi possível iniciar áudio:', error);
-    });
-  }
+  audio.music.play().catch(error => {
+    console.warn('Música não conseguiu iniciar:', error);
+  });
 }
 
-// ==================== FIM DE JOGO ====================
+// ==========================================
+// END GAME
+// ==========================================
 
 function end() {
   if (!running) return;
@@ -477,10 +286,12 @@ function end() {
   running = false;
 
   stopMusic();
-  crashSound();
+  playSound('crash');
 
-  if (score > best) {
-    best = score;
+  const newRecord = score > best;
+
+  if (newRecord) {
+    best = Math.floor(score);
     localStorage.setItem('crBest', best);
   }
 
@@ -490,12 +301,14 @@ function end() {
     Math.floor(score);
 
   document.querySelector('#recordMsg').textContent =
-    score >= best ? 'NOVO RECORDE!' : 'SEU RECORDE: ' + best;
+    newRecord ? 'NOVO RECORDE!' : 'SEU RECORDE: ' + best;
 
   document.querySelector('#over').classList.remove('hidden');
 }
 
-// ==================== BOTÕES ====================
+// ==========================================
+// BUTTONS
+// ==========================================
 
 document.querySelector('#play').onclick = start;
 document.querySelector('#again').onclick = start;
@@ -503,13 +316,13 @@ document.querySelector('#again').onclick = start;
 document.querySelector('#home').onclick = () => {
   stopMusic();
 
-  running = false;
-
   document.querySelector('#over').classList.add('hidden');
   document.querySelector('#menu').classList.remove('hidden');
 };
 
-// ==================== MOVIMENTO ====================
+// ==========================================
+// PLAYER MOVEMENT
+// ==========================================
 
 function move(direction) {
   if (!running) return;
@@ -518,49 +331,66 @@ function move(direction) {
   targetX = lanes[lane];
 }
 
+// ==========================================
+// TOUCH CONTROLS
+// ==========================================
+
 let sx = 0;
 
-renderer.domElement.addEventListener('touchstart', event => {
-  sx = event.touches[0].clientX;
+renderer.domElement.addEventListener('touchstart', e => {
+  sx = e.touches[0].clientX;
 }, { passive: true });
 
-renderer.domElement.addEventListener('touchend', event => {
-  const dx = event.changedTouches[0].clientX - sx;
+renderer.domElement.addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - sx;
 
   if (Math.abs(dx) > 22) {
     move(dx > 0 ? 1 : -1);
   }
 }, { passive: true });
 
-addEventListener('keydown', event => {
-  if (event.key === 'ArrowLeft' || event.key === 'a') move(-1);
-  if (event.key === 'ArrowRight' || event.key === 'd') move(1);
+// ==========================================
+// KEYBOARD CONTROLS
+// ==========================================
+
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft' || e.key === 'a') {
+    move(-1);
+  }
+
+  if (e.key === 'ArrowRight' || e.key === 'd') {
+    move(1);
+  }
 });
 
-// ==================== ANIMAÇÃO ====================
+// ==========================================
+// POINTER CONTROLS
+// ==========================================
 
 let down = false;
 
-renderer.domElement.addEventListener('pointerdown', event => {
+renderer.domElement.addEventListener('pointerdown', e => {
   down = true;
-  sx = event.clientX;
+  sx = e.clientX;
 });
 
-renderer.domElement.addEventListener('pointerup', event => {
-  if (down && Math.abs(event.clientX - sx) > 25) {
-    move(event.clientX > sx ? 1 : -1);
+renderer.domElement.addEventListener('pointerup', e => {
+  if (down && Math.abs(e.clientX - sx) > 25) {
+    move(e.clientX > sx ? 1 : -1);
   }
 
   down = false;
 });
 
-// ==================== LOOP PRINCIPAL ====================
+// ==========================================
+// MAIN GAME LOOP
+// ==========================================
 
-function animate(time) {
+function animate(t) {
   requestAnimationFrame(animate);
 
-  const dt = Math.min((time - last) / 1000, .04) || 0;
-  last = time;
+  const dt = Math.min((t - last) / 1000, 0.04) || 0;
+  last = t;
 
   if (running) {
     score += dt * 10;
@@ -580,13 +410,15 @@ function animate(time) {
     halo.position.x = ball.position.x;
     halo.rotation.z += dt * 1.4;
 
-    // Criar obstáculos
+    // Spawn obstacles
     spawn -= dt;
 
     if (spawn <= 0) {
       const used = [];
 
-      for (let i = 0, count = Math.random() < .22 ? 2 : 1; i < count; i++) {
+      const amount = Math.random() < 0.22 ? 2 : 1;
+
+      for (let i = 0; i < amount; i++) {
         const selectedLane = Math.floor(Math.random() * 3);
 
         if (!used.includes(selectedLane)) {
@@ -595,27 +427,34 @@ function animate(time) {
         }
       }
 
-      spawn = Math.max(.48, 1.05 - (speed - 15) * .025);
+      spawn = Math.max(
+        0.48,
+        1.05 - (speed - 15) * 0.025
+      );
     }
 
-    // Criar gemas
+    // Spawn gems
     gemSpawn -= dt;
 
     if (gemSpawn <= 0) {
-      gem(lanes[Math.floor(Math.random() * 3)], -40);
+      const selectedLane = Math.floor(Math.random() * 3);
+
+      gem(lanes[selectedLane], -40);
+
       gemSpawn = 2.4 + Math.random() * 1.5;
     }
 
-    // Atualizar obstáculos
+    // Update obstacles
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const obstacle = obstacles[i];
 
       obstacle.position.z += speed * dt;
-      obstacle.rotation.y += dt * .8;
+      obstacle.rotation.y += dt * 0.8;
 
+      // Collision
       if (
-        Math.abs(obstacle.position.z - ball.position.z) < .8 &&
-        Math.abs(obstacle.position.x - ball.position.x) < .9
+        Math.abs(obstacle.position.z - ball.position.z) < 0.8 &&
+        Math.abs(obstacle.position.x - ball.position.x) < 0.9
       ) {
         end();
         break;
@@ -627,59 +466,71 @@ function animate(time) {
       }
     }
 
-    // Atualizar gemas
+    // Update gems
     for (let i = gems.length - 1; i >= 0; i--) {
-      const object = gems[i];
+      const currentGem = gems[i];
 
-      object.position.z += speed * dt;
-      object.rotation.y += dt * 2;
+      currentGem.position.z += speed * dt;
+      currentGem.rotation.y += dt * 2;
 
+      // Collect gem
       if (
-        Math.abs(object.position.z - ball.position.z) < .8 &&
-        Math.abs(object.position.x - ball.position.x) < .8
+        Math.abs(currentGem.position.z - ball.position.z) < 0.8 &&
+        Math.abs(currentGem.position.x - ball.position.x) < 0.8
       ) {
         score += 25;
 
-        collectSound();
+        playSound('gem');
 
-        scene.remove(object);
+        scene.remove(currentGem);
         gems.splice(i, 1);
 
         continue;
       }
 
-      if (object.position.z > 8) {
-        scene.remove(object);
+      if (currentGem.position.z > 8) {
+        scene.remove(currentGem);
         gems.splice(i, 1);
       }
     }
 
+    // Move track grid
     grid.position.z =
       ((grid.position.z + speed * dt) % 5) - 35;
   }
 
+  // Camera follows player
   camera.position.x +=
-    (ball.position.x * .12 - camera.position.x) * dt * 2;
+    (ball.position.x * 0.12 - camera.position.x) * dt * 2;
 
-  camera.lookAt(ball.position.x * .1, 0, -5);
+  camera.lookAt(ball.position.x * 0.1, 0, -5);
 
   renderer.render(scene, camera);
 }
 
 requestAnimationFrame(animate);
 
-// ==================== REDIMENSIONAMENTO ====================
+// ==========================================
+// RESIZE
+// ==========================================
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
+
   camera.updateProjectionMatrix();
 
   renderer.setSize(innerWidth, innerHeight);
 });
 
-// ==================== SERVICE WORKER ====================
+// ==========================================
+// SERVICE WORKER
+// ==========================================
 
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('./service-worker.js')
-    .catch(error => console.error('Service Worker:', error));
+if (
+  'serviceWorker' in navigator &&
+  location.protocol.startsWith('http')
+) {
+  navigator.serviceWorker
+    .register('./service-worker.js')
+    .catch(() => {});
 }

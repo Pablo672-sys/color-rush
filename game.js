@@ -2,7 +2,8 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
 // =============================================
-// COLOR RUSH - ANDROID + IPHONE + DESKTOP
+// COLOR RUSH 2.0 - RANDOM CHALLENGES
+// ANDROID + IPHONE + DESKTOP
 // =============================================
 
 const root = document.querySelector('#game');
@@ -64,12 +65,8 @@ function unlockAudio() {
 
   audioUnlocked = true;
 
-  // Toca um áudio silencioso para ajudar a liberar
-  // a reprodução no Safari do iPhone.
-  const music = sounds.music;
-
-  if (music.paused && soundEnabled) {
-    music.play().catch(() => {});
+  if (sounds.music.paused && soundEnabled) {
+    sounds.music.play().catch(() => {});
   }
 }
 
@@ -97,7 +94,6 @@ function playSound(name) {
 
 function startMusic() {
   if (!soundEnabled || !audioUnlocked) return;
-
   if (!sounds.music.paused) return;
 
   sounds.music.play().catch(error => {
@@ -118,7 +114,6 @@ function unlockAndPlayMusic() {
   startMusic();
 }
 
-// O primeiro toque ou clique libera o áudio.
 document.addEventListener('pointerdown', unlockAndPlayMusic, {
   once: true,
   passive: true
@@ -133,7 +128,6 @@ document.addEventListener('keydown', unlockAndPlayMusic, {
   once: true
 });
 
-// Quando o usuário retorna ao jogo.
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && running) {
     startMusic();
@@ -145,7 +139,6 @@ document.addEventListener('visibilitychange', () => {
 // =============================================
 
 const scene = new THREE.Scene();
-
 scene.background = new THREE.Color(0x080b18);
 scene.fog = new THREE.Fog(0x080b18, 18, 62);
 
@@ -171,7 +164,6 @@ renderer.setPixelRatio(
 
 renderer.shadowMap.enabled = !isMobile;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 root.appendChild(renderer.domElement);
@@ -211,6 +203,7 @@ function resizeGame() {
 resizeGame();
 
 window.addEventListener('resize', resizeGame);
+
 window.addEventListener('orientationchange', () => {
   setTimeout(resizeGame, 150);
   setTimeout(resizeGame, 500);
@@ -353,24 +346,133 @@ try {
 bestEl.textContent = 'RECORDE: ' + best;
 
 // =============================================
-// OBSTACLES
+// RANDOM OBSTACLE SYSTEM 2.0
 // =============================================
 
+function createObstacle(x, z, type) {
+  const group = new THREE.Group();
+
+  group.userData.type = type;
+  group.userData.baseX = x;
+  group.userData.phase = Math.random() * Math.PI * 2;
+  group.userData.active = true;
+  group.userData.hitRadius = 0.95;
+
+  if (type === 'moving') {
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(1.45, 1.25, 0.65),
+      mat(0xff287f)
+    );
+
+    body.position.y = 0.65;
+    group.add(body);
+
+    const top = new THREE.Mesh(
+      new THREE.BoxGeometry(1.55, 0.08, 0.75),
+      mat(0xff8ac0)
+    );
+
+    top.position.y = 1.28;
+    group.add(top);
+
+    group.userData.hitRadius = 0.95;
+  }
+
+  else if (type === 'laser') {
+    const laserMaterial = new THREE.MeshStandardMaterial({
+      color: 0xff1744,
+      emissive: 0xff002f,
+      emissiveIntensity: 2.5,
+      transparent: true,
+      opacity: 1
+    });
+
+    const beam = new THREE.Mesh(
+      new THREE.BoxGeometry(1.85, 0.16, 0.22),
+      laserMaterial
+    );
+
+    beam.position.y = 0.95;
+    group.add(beam);
+
+    for (const side of [-0.82, 0.82]) {
+      const support = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 1.4, 0.2),
+        mat(0xff287f)
+      );
+
+      support.position.set(side, 0.65, 0);
+      group.add(support);
+    }
+
+    group.userData.beam = beam;
+    group.userData.laserMaterial = laserMaterial;
+    group.userData.hitRadius = 1.05;
+  }
+
+  else if (type === 'spinner') {
+    const center = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.18, 0.35, 16),
+      mat(0x9b4dff)
+    );
+
+    center.position.y = 0.75;
+    group.add(center);
+
+    const arm = new THREE.Mesh(
+      new THREE.BoxGeometry(1.8, 0.2, 0.3),
+      mat(0xe35cff)
+    );
+
+    arm.position.y = 0.75;
+    group.add(arm);
+
+    group.userData.hitRadius = 1.15;
+  }
+
+  else {
+    const geometry = Math.random() < 0.35
+      ? new THREE.ConeGeometry(0.72, 1.5, 4)
+      : new THREE.BoxGeometry(1.25, 1.35, 1.1);
+
+    const body = new THREE.Mesh(
+      geometry,
+      mat(Math.random() < 0.5 ? 0xff287f : 0x8b4dff)
+    );
+
+    body.position.y = 0.55;
+    group.add(body);
+
+    group.userData.hitRadius = 0.9;
+  }
+
+  group.position.set(x, 0, z);
+
+  group.traverse(child => {
+    if (child.isMesh) {
+      child.castShadow = !isMobile;
+    }
+  });
+
+  scene.add(group);
+  obstacles.push(group);
+}
+
 function block(x, z) {
-  const geo = Math.random() < 0.35
-    ? new THREE.ConeGeometry(0.72, 1.5, 4)
-    : new THREE.BoxGeometry(1.25, 1.35, 1.1);
+  const difficulty = Math.min(1, score / 1200);
+  const roll = Math.random();
 
-  const mesh = new THREE.Mesh(
-    geo,
-    mat(Math.random() < 0.5 ? 0xff287f : 0x8b4dff)
-  );
+  let type = 'normal';
 
-  mesh.position.set(x, 0.55, z);
-  mesh.castShadow = !isMobile;
+  if (roll < 0.18 + difficulty * 0.10) {
+    type = 'moving';
+  } else if (roll < 0.34 + difficulty * 0.12) {
+    type = 'laser';
+  } else if (roll < 0.49 + difficulty * 0.12) {
+    type = 'spinner';
+  }
 
-  scene.add(mesh);
-  obstacles.push(mesh);
+  createObstacle(x, z, type);
 }
 
 // =============================================
@@ -482,8 +584,6 @@ homeButton.addEventListener('click', () => {
 
   over.classList.add('hidden');
   menu.classList.remove('hidden');
-
-  startMusic();
 });
 
 // =============================================
@@ -511,7 +611,6 @@ canvas.addEventListener('pointerdown', event => {
   if (event.pointerType === 'mouse' && event.button !== 0) return;
 
   pointerActive = true;
-
   startX = event.clientX;
   startY = event.clientY;
 }, { passive: true });
@@ -533,7 +632,6 @@ canvas.addEventListener('pointercancel', () => {
   pointerActive = false;
 }, { passive: true });
 
-// Fallback para dispositivos sem Pointer Events.
 if (!window.PointerEvent) {
   canvas.addEventListener('touchstart', event => {
     const touch = event.changedTouches[0];
@@ -573,6 +671,126 @@ window.addEventListener('keydown', event => {
 });
 
 // =============================================
+// RANDOM SPAWNER
+// =============================================
+
+function spawnRandomChallenges() {
+  const used = [];
+
+  const difficulty = Math.min(1, score / 1800);
+
+  // Duas pistas podem receber obstáculos.
+  // Pelo menos uma fica livre.
+  const amount = Math.random() < 0.22 + difficulty * 0.18
+    ? 2
+    : 1;
+
+  while (used.length < amount) {
+    const selectedLane = Math.floor(Math.random() * 3);
+
+    if (!used.includes(selectedLane)) {
+      used.push(selectedLane);
+      block(lanes[selectedLane], -42);
+    }
+  }
+}
+
+// =============================================
+// UPDATE OBSTACLES
+// =============================================
+
+function updateObstacles(dt, time) {
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const o = obstacles[i];
+    const type = o.userData.type;
+
+    o.position.z += speed * dt;
+
+    // Barreiras que se movimentam.
+    if (type === 'moving') {
+      o.position.x =
+        o.userData.baseX +
+        Math.sin(time * 0.0025 + o.userData.phase) * 0.38;
+    }
+
+    // Lasers alternam entre ligados e desligados.
+    if (type === 'laser') {
+      const cycle =
+        (time * 0.001 + o.userData.phase) % 2.8;
+
+      const active = cycle > 0.85 && cycle < 2.25;
+
+      o.userData.active = active;
+
+      o.userData.beam.visible = active;
+
+      o.userData.laserMaterial.emissiveIntensity =
+        active ? 2.5 : 0.15;
+    }
+
+    // Braços giratórios.
+    if (type === 'spinner') {
+      o.rotation.y += dt * 4.5;
+    }
+
+    if (type === 'normal') {
+      o.rotation.y += dt * 0.8;
+    }
+
+    const distanceZ = Math.abs(o.position.z - ball.position.z);
+    const distanceX = Math.abs(o.position.x - ball.position.x);
+
+    const laserIsDangerous =
+      type !== 'laser' || o.userData.active;
+
+    if (
+      distanceZ < 0.85 &&
+      distanceX < o.userData.hitRadius &&
+      laserIsDangerous
+    ) {
+      end();
+      break;
+    }
+
+    if (o.position.z > 8) {
+      scene.remove(o);
+      obstacles.splice(i, 1);
+    }
+  }
+}
+
+// =============================================
+// UPDATE GEMS
+// =============================================
+
+function updateGems(dt) {
+  for (let i = gems.length - 1; i >= 0; i--) {
+    const g = gems[i];
+
+    g.position.z += speed * dt;
+    g.rotation.y += dt * 2;
+
+    if (
+      Math.abs(g.position.z - ball.position.z) < 0.8 &&
+      Math.abs(g.position.x - ball.position.x) < 0.8
+    ) {
+      score += 25;
+
+      playSound('gem');
+
+      scene.remove(g);
+      gems.splice(i, 1);
+      continue;
+    }
+
+    if (g.position.z > 8) {
+      scene.remove(g);
+      gems.splice(i, 1);
+    }
+  }
+}
+
+// =============================================
 // GAME LOOP
 // =============================================
 
@@ -587,6 +805,7 @@ function animate(time) {
 
   if (running) {
     score += dt * 10;
+
     speed = Math.min(27, 15 + score / 180);
 
     scoreEl.textContent = Math.floor(score);
@@ -602,92 +821,35 @@ function animate(time) {
     halo.position.x = ball.position.x;
     halo.rotation.z += dt * 1.4;
 
-    // OBSTACLES
-
+    // SPAWN RANDOM CHALLENGES
     spawn -= dt;
 
     if (spawn <= 0) {
-      const used = [];
-      const amount = Math.random() < 0.22 ? 2 : 1;
+      spawnRandomChallenges();
 
-      for (let i = 0; i < amount; i++) {
-        let selectedLane = Math.floor(Math.random() * 3);
+      const difficulty = Math.min(1, score / 1800);
 
-        let attempts = 0;
-
-        while (used.includes(selectedLane) && attempts < 5) {
-          selectedLane = Math.floor(Math.random() * 3);
-          attempts++;
-        }
-
-        if (!used.includes(selectedLane)) {
-          block(lanes[selectedLane], -42);
-          used.push(selectedLane);
-        }
-      }
-
-      spawn = Math.max(0.48, 1.05 - (speed - 15) * 0.025);
+      spawn = Math.max(
+        0.78,
+        1.25 - (speed - 15) * 0.022 - difficulty * 0.12
+      );
     }
 
-    // GEMS
-
+    // SPAWN GEMS
     gemSpawn -= dt;
 
     if (gemSpawn <= 0) {
       gem(lanes[Math.floor(Math.random() * 3)], -40);
+
       gemSpawn = 2.4 + Math.random() * 1.5;
     }
 
-    // UPDATE OBSTACLES
+    // UPDATE WORLD
+    updateObstacles(dt, time);
+    updateGems(dt);
 
-    for (let i = obstacles.length - 1; i >= 0; i--) {
-      const o = obstacles[i];
-
-      o.position.z += speed * dt;
-      o.rotation.y += dt * 0.8;
-
-      if (
-        Math.abs(o.position.z - ball.position.z) < 0.8 &&
-        Math.abs(o.position.x - ball.position.x) < 0.9
-      ) {
-        end();
-        break;
-      }
-
-      if (o.position.z > 8) {
-        scene.remove(o);
-        obstacles.splice(i, 1);
-      }
-    }
-
-    // UPDATE GEMS
-
-    for (let i = gems.length - 1; i >= 0; i--) {
-      const g = gems[i];
-
-      g.position.z += speed * dt;
-      g.rotation.y += dt * 2;
-
-      if (
-        Math.abs(g.position.z - ball.position.z) < 0.8 &&
-        Math.abs(g.position.x - ball.position.x) < 0.8
-      ) {
-        score += 25;
-
-        playSound('gem');
-
-        scene.remove(g);
-        gems.splice(i, 1);
-        continue;
-      }
-
-      if (g.position.z > 8) {
-        scene.remove(g);
-        gems.splice(i, 1);
-      }
-    }
-
-    grid.position.z = ((grid.position.z + speed * dt) % 5) - 35;
+    grid.position.z =
+      ((grid.position.z + speed * dt) % 5) - 35;
   }
 
   camera.position.x +=
@@ -704,7 +866,10 @@ requestAnimationFrame(animate);
 // SERVICE WORKER
 // =============================================
 
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+if (
+  'serviceWorker' in navigator &&
+  location.protocol.startsWith('http')
+) {
   navigator.serviceWorker
     .register('./service-worker.js')
     .catch(error => {

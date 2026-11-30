@@ -1,1 +1,332 @@
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b18;color:white;font-family:Arial,sans-serif;touch-action:none}#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}#hud{position:fixed;top:env(safe-area-inset-top,12px);left:0;right:0;padding:18px 20px;pointer-events:none;text-shadow:0 2px 10px #000}.top{display:flex;justify-content:space-between;align-items:center}.brand,.logo{font-weight:1000;letter-spacing:3px;font-size:24px}.brand span,.logo span{color:#00f5ff}.scorebox{font-size:11px;letter-spacing:2px;text-align:right}.scorebox b{display:block;font-size:27px;text-align:right}.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:25px;background:linear-gradient(180deg,#070a18a8,#070a18c9);z-index:4}.hidden{display:none!important}.logo{font-size:clamp(38px,12vw,64px);text-shadow:0 0 25px #00d9ff77}.screen p{font-size:11px;letter-spacing:2px;color:#b8c8df;max-width:290px;line-height:1.7}button{border:0;border-radius:14px;padding:17px 48px;margin-top:22px;background:linear-gradient(100deg,#00eaff,#7d4dff);color:#04101d;font-size:16px;font-weight:900;letter-spacing:2px;box-shadow:0 0 30px #00d9ff55}.screen small{margin-top:22px;color:#9eacc4;font-size:11px}.screen h1{letter-spacing:3px}#finalScore{font-size:64px;font-weight:1000;color:#00f5ff}.secondary{background:#26314b;color:white;margin-top:10px;padding:13px 38px}#best{font-size:10px;letter-spacing:2px;color:#b5c8df;margin-top:5px}#hint{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;font-size:10px;letter-spacing:3px;color:#c4d5ec88;pointer-events:none}
+
+/* =========================================
+   COLOR RUSH - MOBILE RESPONSIVE
+   Android + iPhone + Desktop
+========================================= */
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  overflow: hidden;
+
+  background: #080b18;
+  color: white;
+
+  font-family: Arial, sans-serif;
+
+  touch-action: none;
+  overscroll-behavior: none;
+
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body {
+  min-height: 100svh;
+  min-height: 100dvh;
+}
+
+/* =========================================
+   GAME CANVAS
+========================================= */
+
+#game {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  z-index: 0;
+}
+
+#game canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+}
+
+/* =========================================
+   HUD
+========================================= */
+
+#hud {
+  position: fixed;
+
+  top: env(safe-area-inset-top, 12px);
+  left: 0;
+  right: 0;
+
+  padding: 18px 20px;
+
+  pointer-events: none;
+  z-index: 2;
+
+  text-shadow: 0 2px 10px #000;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.brand,
+.logo {
+  font-weight: 1000;
+  letter-spacing: 3px;
+  font-size: 24px;
+}
+
+.brand span,
+.logo span {
+  color: #00f5ff;
+}
+
+.scorebox {
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-align: right;
+}
+
+.scorebox b {
+  display: block;
+  font-size: 27px;
+  text-align: right;
+}
+
+#best {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #b5c8df;
+  margin-top: 5px;
+}
+
+/* =========================================
+   SCREENS
+========================================= */
+
+.screen {
+  position: fixed;
+  inset: 0;
+
+  width: 100%;
+  min-height: 100svh;
+  min-height: 100dvh;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  text-align: center;
+
+  padding:
+    max(25px, env(safe-area-inset-top))
+    25px
+    max(25px, env(safe-area-inset-bottom));
+
+  background: linear-gradient(
+    180deg,
+    #070a18a8,
+    #070a18c9
+  );
+
+  z-index: 4;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.logo {
+  font-size: clamp(38px, 12vw, 64px);
+  text-shadow: 0 0 25px #00d9ff77;
+}
+
+.screen p {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #b8c8df;
+  max-width: 290px;
+  line-height: 1.7;
+}
+
+.screen h1 {
+  letter-spacing: 3px;
+}
+
+/* =========================================
+   BUTTONS
+========================================= */
+
+button {
+  appearance: none;
+  -webkit-appearance: none;
+
+  border: 0;
+  border-radius: 14px;
+
+  padding: 17px 48px;
+  margin-top: 22px;
+
+  background: linear-gradient(
+    100deg,
+    #00eaff,
+    #7d4dff
+  );
+
+  color: #04101d;
+
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 2px;
+
+  box-shadow: 0 0 30px #00d9ff55;
+
+  cursor: pointer;
+  touch-action: manipulation;
+
+  min-height: 54px;
+
+  transition: transform 0.12s ease;
+}
+
+button:active {
+  transform: scale(0.96);
+}
+
+.screen small {
+  margin-top: 22px;
+  color: #9eacc4;
+  font-size: 11px;
+}
+
+.secondary {
+  background: #26314b;
+  color: white;
+  margin-top: 10px;
+  padding: 13px 38px;
+}
+
+/* =========================================
+   GAME OVER
+========================================= */
+
+#finalScore {
+  font-size: 64px;
+  font-weight: 1000;
+  color: #00f5ff;
+}
+
+/* =========================================
+   HINT
+========================================= */
+
+#hint {
+  position: fixed;
+
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+
+  left: 0;
+  right: 0;
+
+  text-align: center;
+
+  font-size: 10px;
+  letter-spacing: 3px;
+
+  color: #c4d5ec88;
+
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* =========================================
+   SMALL PHONES
+========================================= */
+
+@media (max-width: 380px) {
+  #hud {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .brand {
+    font-size: 20px;
+  }
+
+  .scorebox b {
+    font-size: 23px;
+  }
+
+  .screen {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  button {
+    padding: 16px 30px;
+    font-size: 14px;
+  }
+}
+
+/* =========================================
+   LANDSCAPE PHONES
+========================================= */
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .screen {
+    justify-content: center;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    gap: 2px;
+  }
+
+  .logo {
+    font-size: 34px;
+  }
+
+  .screen p {
+    margin: 6px 0;
+  }
+
+  button {
+    margin-top: 8px;
+    padding: 12px 34px;
+  }
+
+  .screen small {
+    margin-top: 8px;
+  }
+
+  #hud {
+    padding: 10px 18px;
+  }
+}
+
+/* =========================================
+   DESKTOP
+========================================= */
+
+@media (min-width: 900px) {
+  .screen p {
+    font-size: 13px;
+  }
+
+  button {
+    cursor: pointer;
+  }
+}

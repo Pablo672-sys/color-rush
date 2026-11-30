@@ -26,19 +26,21 @@ jobs:
       - name: Instalar dependências
         run: npm install
 
-      - name: Preparar arquivos do jogo
+      - name: Preparar jogo
         run: |
           mkdir -p www
           cp index.html style.css game.js manifest.json service-worker.js icon-192.png icon-512.png www/
 
+      - name: Instalar componentes Android
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
       - name: Criar projeto Android
         run: npx cap add android
 
-      - name: Sincronizar projeto
+      - name: Sincronizar Capacitor
         run: npx cap sync android
-
-      - name: Preparar Android SDK
-        uses: android-actions/setup-android@v3
 
       - name: Compilar APK
         run: |

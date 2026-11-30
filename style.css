@@ -1,8 +1,5 @@
 
-/* =========================================
-   COLOR RUSH - MOBILE RESPONSIVE
-   Android + iPhone + Desktop
-========================================= */
+/* COLOR RUSH - ANDROID + iPHONE + DESKTOP */
 
 * {
   box-sizing: border-box;
@@ -15,30 +12,26 @@ body {
   padding: 0;
   width: 100%;
   height: 100%;
-  min-height: 100%;
   overflow: hidden;
-
   background: #080b18;
   color: white;
-
   font-family: Arial, sans-serif;
-
-  touch-action: none;
   overscroll-behavior: none;
-
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
 
 body {
-  min-height: 100svh;
-  min-height: 100dvh;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  touch-action: pan-x pan-y;
 }
 
-/* =========================================
-   GAME CANVAS
-========================================= */
+/* GAME */
 
 #game {
   position: fixed;
@@ -48,32 +41,27 @@ body {
   height: 100dvh;
   overflow: hidden;
   z-index: 0;
+  touch-action: none;
 }
 
 #game canvas {
   display: block;
   width: 100%;
   height: 100%;
-  touch-action: none;
   outline: none;
+  touch-action: none;
 }
 
-/* =========================================
-   HUD
-========================================= */
+/* HUD */
 
 #hud {
   position: fixed;
-
-  top: env(safe-area-inset-top, 12px);
+  top: env(safe-area-inset-top, 0px);
   left: 0;
   right: 0;
-
   padding: 18px 20px;
-
   pointer-events: none;
   z-index: 2;
-
   text-shadow: 0 2px 10px #000;
 }
 
@@ -104,7 +92,6 @@ body {
 .scorebox b {
   display: block;
   font-size: 27px;
-  text-align: right;
 }
 
 #best {
@@ -114,37 +101,28 @@ body {
   margin-top: 5px;
 }
 
-/* =========================================
-   SCREENS
-========================================= */
+/* MENU AND GAME OVER */
 
 .screen {
   position: fixed;
   inset: 0;
-
   width: 100%;
-  min-height: 100svh;
-  min-height: 100dvh;
-
+  height: 100%;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-
   text-align: center;
-
   padding:
     max(25px, env(safe-area-inset-top))
-    25px
-    max(25px, env(safe-area-inset-bottom));
-
-  background: linear-gradient(
-    180deg,
-    #070a18a8,
-    #070a18c9
-  );
-
+    max(20px, env(safe-area-inset-right))
+    max(25px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+  background: linear-gradient(180deg, #070a18a8, #070a18c9);
   z-index: 4;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .hidden {
@@ -168,40 +146,31 @@ body {
   letter-spacing: 3px;
 }
 
-/* =========================================
-   BUTTONS
-========================================= */
+#finalScore {
+  font-size: 64px;
+  font-weight: 1000;
+  color: #00f5ff;
+}
+
+/* BUTTONS */
 
 button {
   appearance: none;
   -webkit-appearance: none;
-
   border: 0;
   border-radius: 14px;
-
   padding: 17px 48px;
   margin-top: 22px;
-
-  background: linear-gradient(
-    100deg,
-    #00eaff,
-    #7d4dff
-  );
-
+  background: linear-gradient(100deg, #00eaff, #7d4dff);
   color: #04101d;
-
   font-size: 16px;
   font-weight: 900;
   letter-spacing: 2px;
-
   box-shadow: 0 0 30px #00d9ff55;
-
   cursor: pointer;
   touch-action: manipulation;
-
   min-height: 54px;
-
-  transition: transform 0.12s ease;
+  flex-shrink: 0;
 }
 
 button:active {
@@ -221,42 +190,22 @@ button:active {
   padding: 13px 38px;
 }
 
-/* =========================================
-   GAME OVER
-========================================= */
-
-#finalScore {
-  font-size: 64px;
-  font-weight: 1000;
-  color: #00f5ff;
-}
-
-/* =========================================
-   HINT
-========================================= */
+/* HINT */
 
 #hint {
   position: fixed;
-
   bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-
   left: 0;
   right: 0;
-
   text-align: center;
-
   font-size: 10px;
   letter-spacing: 3px;
-
   color: #c4d5ec88;
-
   pointer-events: none;
   z-index: 2;
 }
 
-/* =========================================
-   SMALL PHONES
-========================================= */
+/* SMALL PHONES */
 
 @media (max-width: 380px) {
   #hud {
@@ -283,15 +232,13 @@ button:active {
   }
 }
 
-/* =========================================
-   LANDSCAPE PHONES
-========================================= */
+/* LANDSCAPE */
 
 @media (orientation: landscape) and (max-height: 500px) {
   .screen {
     justify-content: center;
-    padding-top: 12px;
-    padding-bottom: 12px;
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
     gap: 2px;
   }
 
@@ -317,9 +264,7 @@ button:active {
   }
 }
 
-/* =========================================
-   DESKTOP
-========================================= */
+/* DESKTOP */
 
 @media (min-width: 900px) {
   .screen p {

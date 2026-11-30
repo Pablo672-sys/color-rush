@@ -30,6 +30,8 @@ jobs:
         run: |
           mkdir -p www
           cp index.html style.css game.js manifest.json service-worker.js icon-192.png icon-512.png www/
+          mkdir -p www/audio
+          cp -R audio/. www/audio/
 
       - name: Localizar Android SDK
         run: |
